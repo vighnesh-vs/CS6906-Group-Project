@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Medical Image Management System</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/amazon-cognito-identity-js@6/dist/amazon-cognito-identity.min.js"></script>
+  <style>
+    :root {
+      --navy: #111111;
+      --navy-mid: #1a1a1a;
+      --navy-light: #222222;
+      --accent-glow: rgba(255,255,255,0.06);
+      --green: #06d6a0;
+      --green-dim: rgba(6,214,160,0.12);
+      --red: #ff6b6b;
+      --red-dim: rgba(255,107,107,0.12);
+      --amber: #ffd166;
+      --text-primary: #f5f5f5;
+      --text-secondary: #999999;
+      --text-muted: #555555;
+      --border: rgba(255,255,255,0.08);
+      --border-hover: rgba(255,255,255,0.2);
+      --glass: rgba(26,26,26,0.8);
+      --glass-light: rgba(34,34,34,0.6);
+    }
+
+    * { margin:0; padding:0; box-sizing:border-box; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--navy);
+      color: var(--text-primary);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content:''; position:fixed; inset:0;
+      background:
+        radial-gradient(ellipse 80% 60% at 10% 20%, rgba(255,255,255,0.03) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 50% at 90% 80%, rgba(255,255,255,0.02) 0%, transparent 50%);
+      pointer-events:none; z-index:0;
+    }
+
+    body::after {
+      content:''; position:fixed; inset:0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+      background-size:60px 60px; pointer-events:none; z-index:0;
+    }
+
+    /* ─────────────────────────────
+       AUTH SCREEN
+    ───────────────────────────── */
+    #authScreen {
+      position:fixed; inset:0; z-index:100;
+      display:flex; align-items:center; justify-content:center; padding:20px;
+    }
+
+    .auth-card {
+      background:var(--glass); border:1px solid var(--border); border-radius:24px;
+      padding:40px; width:100%; max-width:420px;
+      backdrop-filter:blur(20px); animation:fadeUp 0.5s ease;
+    }
+
+    .auth-logo { text-align:center; margin-bottom:32px; }
+
+    .auth-logo-icon {
+      width:56px; height:56px;
+      background:linear-gradient(135deg,#444,#222);
+      border-radius:16px; display:flex; align-items:center; justify-content:center;
+      font-size:26px; margin:0 auto 14px; border:1px solid var(--border);
+    }
+
+    .auth-logo h1 { font-family:'DM Serif Display',serif; font-size:22px; letter-spacing:-0.3px; }
+    .auth-logo p { font-size:13px; color:var(--text-muted); margin-top:4px; }
+
+    .auth-tabs {
+      display:flex; gap:4px;
+      background:rgba(255,255,255,0.04); border:1px solid var(--border);
+      border-radius:12px; padding:4px; margin-bottom:28px;
+    }
+
+    .auth-tab {
+      flex:1; padding:9px; border:none; background:transparent;
+      color:var(--text-muted); font-family:'DM Sans',sans-serif;
+      font-size:14px; font-weight:500; border-radius:9px; cursor:pointer; transition:all 0.2s;
+    }
+
+    .auth-tab.active { background:var(--navy-light); color:var(--text-primary); border:1px solid var(--border-hover); }
+
+    .auth-panel { display:none; }
+    .auth-panel.active { display:block; }
+
+    .auth-form { display:flex; flex-direction:column; gap:16px; }
+
+    .form-group { display:flex; flex-direction:column; gap:7px; }
+
+    .form-group label {
+      font-size:12px; font-weight:600; color:var(--text-muted);
+      text-transform:uppercase; letter-spacing:0.08em;
+    }
+
+    .form-group input {
+      background:rgba(10,10,10,0.6); border:1px solid var(--border);
+      border-radius:10px; padding:12px 14px; color:var(--text-primary);
+      font-family:'DM Sans',sans-serif; font-size:14px; outline:none;
+      transition:border-color 0.2s, box-shadow 0.2s; width:100%;
+    }
+
+    .form-group input:focus { border-color:rgba(255,255,255,0.3); box-shadow:0 0 0 3px rgba(255,255,255,0.05); }
+    .form-group input::placeholder { color:var(--text-muted); }
+
+    .auth-btn {
+      width:100%; padding:13px; border:none; border-radius:12px;
+      background:linear-gradient(135deg,#ffffff,#dddddd); color:#111;
+      font-family:'DM Sans',sans-serif; font-size:15px; font-weight:600;
+      cursor:pointer; transition:all 0.2s; margin-top:4px;
+      display:flex; align-items:center; justify-content:center; gap:8px;
+    }
+
+    .auth-btn:hover { transform:translateY(-1px); box-shadow:0 8px 24px rgba(255,255,255,0.12); }
+    .auth-btn:disabled { opacity:0.5; cursor:not-allowed; transform:none; }
+
+    .auth-btn-ghost {
+      width:100%; padding:11px; border:1px solid var(--border); border-radius:12px;
+      background:transparent; color:var(--text-muted);
+      font-family:'DM Sans',sans-serif; font-size:14px; font-weight:500;
+      cursor:pointer; transition:all 0.2s; margin-top:4px;
+      display:flex; align-items:center; justify-content:center; gap:8px;
+    }
+
+    .auth-btn-ghost:hover { border-color:var(--border-hover); color:var(--text-secondary); }
+
+    .auth-msg {
+      font-size:13px; text-align:center; padding:10px 14px;
+      border-radius:8px; margin-bottom:16px; display:none;
+    }
+
+    .auth-msg.error { background:var(--red-dim); color:var(--red); border:1px solid rgba(255,107,107,0.2); display:block; }
+    .auth-msg.success { background:var(--green-dim); color:var(--green); border:1px solid rgba(6,214,160,0.2); display:block; }
+
+    .auth-divider { text-align:center; font-size:12px; color:var(--text-muted); margin-top:4px; }
+
+    /* ─────────────────────────────
+       APP SCREEN
+    ───────────────────────────── */
+    #appScreen { display:none; position:relative; z-index:1; }
+
+    header {
+      position:sticky; top:0; z-index:10; padding:0 40px; height:72px;
+      display:flex; align-items:center; justify-content:space-between;
+      border-bottom:1px solid var(--border);
+      backdrop-filter:blur(20px); background:rgba(11,11,11,0.9);
+    }
+
+    .logo { display:flex; align-items:center; gap:12px; }
+
+    .logo-icon {
+      width:36px; height:36px;
+      background:linear-gradient(135deg,#444,#222);
+      border-radius:10px; display:flex; align-items:center; justify-content:center;
+      font-size:18px; border:1px solid var(--border);
+    }
+
+    .header-right { display:flex; align-items:center; gap:12px; }
+
+    .user-badge {
+      display:flex; align-items:center; gap:8px;
+      background:var(--accent-glow); border:1px solid var(--border);
+      border-radius:20px; padding:6px 14px;
+      font-size:12px; color:var(--text-secondary); font-family:'DM Mono',monospace;
+    }
+
+    .user-dot { width:7px; height:7px; background:var(--green); border-radius:50%; animation:pulse 2s infinite; }
+
+    .signout-btn {
+      padding:7px 16px; border:1px solid var(--border); border-radius:20px;
+      background:transparent; color:var(--text-muted);
+      font-family:'DM Sans',sans-serif; font-size:12px; cursor:pointer; transition:all 0.2s;
+    }
+
+    .signout-btn:hover { border-color:var(--red); color:var(--red); background:var(--red-dim); }
+
+    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.8)} }
+
+    main { max-width:1100px; margin:0 auto; padding:48px 24px 80px; }
+
+    .hero { text-align:center; margin-bottom:48px; animation:fadeUp 0.6s ease both; }
+
+    .hero-tag {
+      display:inline-flex; align-items:center; gap:8px;
+      background:var(--accent-glow); border:1px solid var(--border);
+      border-radius:20px; padding:6px 16px;
+      font-size:12px; color:var(--text-secondary); font-family:'DM Mono',monospace;
+      margin-bottom:20px; letter-spacing:0.05em;
+    }
+
+    .hero h1 {
+      font-family:'DM Serif Display',serif;
+      font-size:clamp(34px,5vw,52px); line-height:1.1; letter-spacing:-1px; margin-bottom:14px;
+      background:linear-gradient(135deg,#ffffff 0%,#888888 100%);
+      -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+    }
+
+    .hero p { color:var(--text-secondary); font-size:15px; max-width:480px; margin:0 auto; line-height:1.7; font-weight:300; }
+
+    .tabs {
+      display:flex; gap:4px; background:var(--glass); border:1px solid var(--border);
+      border-radius:14px; padding:5px; margin-bottom:32px; animation:fadeUp 0.6s 0.15s ease both;
+    }
+
+    .tab-btn {
+      flex:1; padding:10px 16px; border:none; background:transparent;
+      color:var(--text-muted); font-family:'DM Sans',sans-serif;
+      font-size:14px; font-weight:500; border-radius:10px; cursor:pointer; transition:all 0.2s;
+      display:flex; align-items:center; justify-content:center; gap:8px;
+    }
+
+    .tab-btn:hover { color:var(--text-secondary); background:var(--glass-light); }
+    .tab-btn.active { background:var(--navy-light); color:var(--text-primary); border:1px solid var(--border-hover); }
+
+    .panel { display:none; animation:fadeUp 0.4s ease both; }
+    .panel.active { display:block; }
+
+    .card {
+      background:var(--glass); border:1px solid var(--border);
+      border-radius:20px; padding:32px; backdrop-filter:blur(12px); transition:border-color 0.3s;
+    }
+
+    .card:hover { border-color:var(--border-hover); }
+
+    .card-header { display:flex; align-items:center; gap:14px; margin-bottom:28px; }
+
+    .card-icon {
+      width:44px; height:44px; border-radius:12px;
+      display:flex; align-items:center; justify-content:center;
+      font-size:20px; flex-shrink:0; background:var(--accent-glow); border:1px solid var(--border);
+    }
+
+    .card-title { font-family:'DM Serif Display',serif; font-size:22px; }
+    .card-subtitle { font-size:13px; color:var(--text-muted); margin-top:2px; }
+
+    .form-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px; }
+
+    .fg { display:flex; flex-direction:column; gap:8px; }
+    .fg.full { grid-column:1/-1; }
+
+    .fg label { font-size:12px; font-weight:600; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.08em; }
+
+    .fg input, .fg select {
+      background:rgba(10,10,10,0.6); border:1px solid var(--border);
+      border-radius:10px; padding:11px 14px; color:var(--text-primary);
+      font-family:'DM Sans',sans-serif; font-size:14px; outline:none;
+      transition:border-color 0.2s, box-shadow 0.2s; width:100%;
+    }
+
+    .fg input:focus, .fg select:focus { border-color:rgba(255,255,255,0.3); box-shadow:0 0 0 3px rgba(255,255,255,0.04); }
+    .fg input::placeholder { color:var(--text-muted); }
+    .fg select option { background:var(--navy-mid); }
+
+    .file-zone {
+      border:2px dashed var(--border); border-radius:12px; padding:28px;
+      text-align:center; cursor:pointer; transition:all 0.2s;
+      background:rgba(10,10,10,0.4); position:relative;
+    }
+
+    .file-zone:hover, .file-zone.dragover { border-color:rgba(255,255,255,0.3); background:rgba(255,255,255,0.03); }
+    .file-zone input[type="file"] { position:absolute; inset:0; opacity:0; cursor:pointer; width:100%; height:100%; border:none; padding:0; }
+    .fz-icon { font-size:28px; margin-bottom:8px; }
+    .fz-text { font-size:14px; color:var(--text-secondary); }
+    .fz-hint { font-size:12px; color:var(--text-muted); margin-top:4px; }
+    .file-selected { color:var(--green); font-weight:500; }
+
+    .btn {
+      display:inline-flex; align-items:center; justify-content:center; gap:8px;
+      padding:13px 28px; border:none; border-radius:12px;
+      font-family:'DM Sans',sans-serif; font-size:15px; font-weight:600;
+      cursor:pointer; transition:all 0.2s; width:100%; margin-top:8px;
+    }
+
+    .btn-primary { background:linear-gradient(135deg,#ffffff,#dddddd); color:#111; box-shadow:0 4px 24px rgba(255,255,255,0.1); }
+    .btn-primary:hover { transform:translateY(-1px); box-shadow:0 8px 32px rgba(255,255,255,0.15); }
+    .btn-primary:disabled { opacity:0.5; cursor:not-allowed; transform:none; }
+
+    .spinner {
+      width:16px; height:16px; border:2px solid rgba(17,17,17,0.2);
+      border-top-color:#111; border-radius:50%; animation:spin 0.7s linear infinite;
+    }
+
+    @keyframes spin { to { transform:rotate(360deg); } }
+
+    .result-box { margin-top:24px; border-radius:16px; overflow:hidden; border:1px solid var(--border); animation:fadeUp 0.4s ease; }
+    .result-box.success { border-color:rgba(6,214,160,0.3); }
+    .result-box.error { border-color:rgba(255,107,107,0.3); }
+    .result-box.normal-result { border-color:rgba(6,214,160,0.3); }
+    .result-box.abnormal-result { border-color:rgba(255,107,107,0.3); }
+
+    .rh { padding:14px 20px; display:flex; align-items:center; gap:10px; font-weight:600; font-size:14px; }
+    .rh.success { background:var(--green-dim); color:var(--green); }
+    .rh.error { background:var(--red-dim); color:var(--red); }
+    .rh.normal { background:var(--green-dim); color:var(--green); }
+    .rh.abnormal { background:var(--red-dim); color:var(--red); }
+
+    .rb { padding:20px; background:rgba(10,10,10,0.5); }
+    .rrow { display:flex; align-items:center; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--border); }
+    .rrow:last-child { border-bottom:none; }
+    .rk { font-size:12px; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.06em; font-weight:600; }
+    .rv { font-size:14px; color:var(--text-primary); font-weight:500; text-align:right; }
+    .rv.hl { font-family:'DM Serif Display',serif; font-size:20px; }
+    .rv.nt { color:var(--green); }
+    .rv.at { color:var(--red); }
+
+    .cw { display:flex; flex-direction:column; align-items:flex-end; gap:6px; }
+    .cbt { width:140px; height:6px; background:rgba(255,255,255,0.1); border-radius:10px; overflow:hidden; }
+    .cbf { height:100%; border-radius:10px; transition:width 1s cubic-bezier(0.4,0,0.2,1); }
+    .cbf.nb { background:linear-gradient(90deg,var(--green),#04e8b0); }
+    .cbf.ab { background:linear-gradient(90deg,var(--red),#ff9a9a); }
+
+    .tags-wrap { display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end; }
+    .tp { font-size:11px; font-family:'DM Mono',monospace; padding:3px 10px; border-radius:20px; font-weight:500; }
+    .tp.nt { background:var(--green-dim); color:var(--green); border:1px solid rgba(6,214,160,0.2); }
+    .tp.at { background:var(--red-dim); color:var(--red); border:1px solid rgba(255,107,107,0.2); }
+    .mb { font-family:'DM Mono',monospace; font-size:11px; background:rgba(255,255,255,0.06); color:var(--text-secondary); border:1px solid var(--border); padding:3px 10px; border-radius:20px; }
+
+    .image-cards { display:flex; flex-direction:column; gap:12px; margin-top:24px; }
+    .image-card { background:rgba(10,10,10,0.5); border:1px solid var(--border); border-radius:14px; padding:18px 20px; display:grid; grid-template-columns:1fr auto; gap:12px; align-items:center; transition:border-color 0.2s, transform 0.2s; animation:fadeUp 0.3s ease both; }
+    .image-card:hover { border-color:var(--border-hover); transform:translateX(4px); }
+    .image-card.nc { border-left:3px solid var(--green); }
+    .image-card.ac { border-left:3px solid var(--red); }
+    .ict { font-weight:600; font-size:15px; margin-bottom:6px; }
+    .icm { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    .mc { font-size:11px; font-family:'DM Mono',monospace; color:var(--text-muted); background:var(--glass-light); padding:2px 8px; border-radius:6px; border:1px solid var(--border); }
+    .cb { padding:6px 14px; border-radius:20px; font-size:13px; font-weight:600; white-space:nowrap; }
+    .cb.n { background:var(--green-dim); color:var(--green); border:1px solid rgba(6,214,160,0.2); }
+    .cb.a { background:var(--red-dim); color:var(--red); border:1px solid rgba(255,107,107,0.2); }
+    .cb.p { background:rgba(255,209,102,0.1); color:var(--amber); border:1px solid rgba(255,209,102,0.2); }
+    .iid { font-family:'DM Mono',monospace; font-size:11px; color:var(--text-muted); margin-top:6px; word-break:break-all; }
+
+    .empty-state { text-align:center; padding:48px 24px; color:var(--text-muted); }
+    .empty-state-icon { font-size:40px; margin-bottom:12px; opacity:0.5; }
+
+    .info-callout { display:flex; gap:12px; background:var(--accent-glow); border:1px solid var(--border); border-radius:12px; padding:14px 16px; margin-top:20px; font-size:13px; color:var(--text-secondary); line-height:1.6; }
+
+    footer { position:relative; z-index:1; text-align:center; padding:32px; border-top:1px solid var(--border); color:var(--text-muted); font-size:13px; }
+
+    @keyframes fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+
+    @media(max-width:640px) {
+      header{padding:0 16px;} main{padding:32px 16px 60px;}
+      .form-grid{grid-template-columns:1fr;} .card{padding:20px;}
+      .tabs{flex-direction:column;} .auth-card{padding:28px 20px;}
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════
+     AUTH SCREEN
+═══════════════════════════════════════ -->
+<div id="authScreen">
+  <div class="auth-card">
+
+    <div class="auth-logo">
+      <div class="auth-logo-icon">🫁</div>
+      <h1>Medical Image System</h1>
+      <p>Sign in to access your dashboard</p>
+    </div>
+
+    <div class="auth-msg" id="authMsg"></div>
+
+    <div class="auth-tabs" id="authTabs">
+      <button class="auth-tab active" onclick="switchAuthTab('login',this)">Sign In</button>
+      <button class="auth-tab" onclick="switchAuthTab('signup',this)">Create Account</button>
+    </div>
+
+    <!-- LOGIN -->
+    <div class="auth-panel active" id="loginPanel">
+      <div class="auth-form">
+        <div class="form-group">
+          <label>Email Address</label>
+          <input type="email" id="loginEmail" placeholder="you@example.com" onkeydown="if(event.key==='Enter')signIn()">
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="loginPassword" placeholder="Your password" onkeydown="if(event.key==='Enter')signIn()">
+        </div>
+        <button class="auth-btn" id="loginBtn" onclick="signIn()">Sign In</button>
+        <div class="auth-divider">Forgot password? Contact your administrator.</div>
+      </div>
+    </div>
+
+    <!-- SIGN UP -->
+    <div class="auth-panel" id="signupPanel">
+      <div class="auth-form">
+        <div class="form-group">
+          <label>Email Address</label>
+          <input type="email" id="signupEmail" placeholder="you@example.com">
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="signupPassword" placeholder="Min 8 characters">
+        </div>
+        <div class="form-group">
+          <label>Confirm Password</label>
+          <input type="password" id="signupConfirmPassword" placeholder="Re-enter password">
+        </div>
+        <button class="auth-btn" id="signupBtn" onclick="signUp()">Create Account</button>
+      </div>
+    </div>
+
+    <!-- CONFIRM EMAIL (shown after signup) -->
+    <div id="confirmPanel" style="display:none">
+      <div class="auth-form">
+        <p style="font-size:13px;color:var(--text-secondary);text-align:center;margin-bottom:4px">
+          A 6-digit verification code was sent to your email. Enter it below to activate your account.
+        </p>
+        <div class="form-group">
+          <label>Verification Code</label>
+          <input type="text" id="confirmCode" placeholder="Enter 6-digit code" onkeydown="if(event.key==='Enter')confirmSignUp()">
+        </div>
+        <button class="auth-btn" id="confirmBtn" onclick="confirmSignUp()">Verify Email</button>
+        <button class="auth-btn-ghost" onclick="resendCode()">Resend Code</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════
+     MAIN APP
+═══════════════════════════════════════ -->
+<div id="appScreen">
+
+  <header>
+    <div class="logo"><div class="logo-icon">🫁</div></div>
+    <div class="header-right">
+      <div class="user-badge">
+        <div class="user-dot"></div>
+        <span id="headerEmail">user</span>
+      </div>
+      <button class="signout-btn" onclick="signOut()">Sign Out</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-tag">☁ AWS S3 · DynamoDB · SageMaker · Cognito</div>
+      <h1>Medical Image<br>Management System</h1>
+      <p>Intelligent cloud-based platform for storing, retrieving, and AI-classifying medical imaging data.</p>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('upload',this)">📤 Upload Image</button>
+      <button class="tab-btn" onclick="switchTab('search',this)">🔍 Search Patient</button>
+      <button class="tab-btn" onclick="switchTab('classify',this)">🤖 AI Classify</button>
+    </div>
+
+    <!-- UPLOAD -->
+    <div class="panel active" id="panel-upload">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-icon">📤</div>
+          <div>
+            <div class="card-title">Upload Medical Image</div>
+            <div class="card-subtitle">Securely stored in AWS S3 with metadata in DynamoDB</div>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="fg"><label>Patient ID</label><input type="text" id="uploadPatientId" placeholder="e.g. P001"></div>
+          <div class="fg"><label>Scan Type</label><select id="uploadScanType"><option>X-Ray</option><option>MRI</option><option>CT-Scan</option><option>Ultrasound</option></select></div>
+          <div class="fg full"><label>Body Part</label><input type="text" id="uploadBodyPart" placeholder="e.g. Chest, Brain, Knee"></div>
+          <div class="fg full">
+            <label>Medical Image File</label>
+            <div class="file-zone" id="fileZone">
+              <input type="file" id="imageFile" accept="image/*" onchange="handleFileSelect(this)">
+              <div class="fz-icon">🩻</div>
+              <div class="fz-text" id="fileZoneText">Drop image here or click to browse</div>
+              <div class="fz-hint">JPEG, PNG — X-Ray, MRI, CT-Scan images</div>
+            </div>
+          </div>
+        </div>
+        <button class="btn btn-primary" id="uploadBtn" onclick="uploadImage()"><span>Upload to Cloud</span></button>
+        <div id="uploadResult"></div>
+      </div>
+    </div>
+
+    <!-- SEARCH -->
+    <div class="panel" id="panel-search">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-icon">🔍</div>
+          <div>
+            <div class="card-title">Search Patient Records</div>
+            <div class="card-subtitle">Query all imaging records from DynamoDB</div>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="fg full"><label>Patient ID</label><input type="text" id="searchPatientId" placeholder="e.g. P001" onkeydown="if(event.key==='Enter')searchImages()"></div>
+        </div>
+        <button class="btn btn-primary" onclick="searchImages()"><span>Search Records</span></button>
+        <div id="searchResult"></div>
+      </div>
+    </div>
+
+    <!-- CLASSIFY -->
+    <div class="panel" id="panel-classify">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-icon">🤖</div>
+          <div>
+            <div class="card-title">AI Classification</div>
+            <div class="card-subtitle">Real-time inference via SageMaker ResNet-50</div>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="fg"><label>Patient ID</label><input type="text" id="classifyPatientId" placeholder="e.g. P001"></div>
+          <div class="fg"><label>Image ID</label><input type="text" id="classifyImageId" placeholder="Paste image_id from upload"></div>
+          <div class="fg full"><label>S3 Key</label><input type="text" id="classifyS3Key" placeholder="e.g. images/abc123.jpg"></div>
+        </div>
+        <button class="btn btn-primary" id="classifyBtn" onclick="classifyImage()"><span>Run AI Classification</span></button>
+        <div class="info-callout">
+          <span>💡</span>
+          <span>After uploading, copy the <strong>Image ID</strong> and <strong>S3 Key</strong> from the upload result and paste them here.</span>
+        </div>
+        <div id="classifyResult"></div>
+      </div>
+    </div>
+  </main>
+
+  <footer>Healthcare Medical Image Management System &nbsp;·&nbsp; AWS S3, DynamoDB, Lambda, SageMaker, Cognito</footer>
+</div>
+
+<script>
+  const API_URL      = 'https://ppsz4qp9m0.execute-api.us-east-2.amazonaws.com/prod';
+  const USER_POOL_ID = 'us-east-2_MIogTdn7w';
+  const CLIENT_ID    = '5s2ineo6fltphiv6lrm6tr1l1g';
+
+  // ── COGNITO INIT ──
+  const poolData = { UserPoolId: USER_POOL_ID, ClientId: CLIENT_ID };
+  const userPool = new AmazonCognitoIdentity.CognitoUserPool(poolData);
+  let currentUser = null;
+  let idToken = null;
+  let pendingEmail = '';
+
+  // Auto-restore session on page load
+  window.addEventListener('load', () => {
+    const user = userPool.getCurrentUser();
+    if (!user) return;
+    user.getSession((err, session) => {
+      if (!err && session.isValid()) {
+        idToken = session.getIdToken().getJwtToken();
+        currentUser = user;
+        const email = session.getIdToken().payload.email || user.getUsername();
+        showApp(email);
+      }
+    });
+  });
+
+  // ── AUTH HELPERS ──
+  function switchAuthTab(tab, btn) {
+    document.querySelectorAll('.auth-tab').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.auth-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(tab + 'Panel').classList.add('active');
+    clearMsg();
+  }
+
+  function clearMsg() {
+    const m = document.getElementById('authMsg');
+    m.className = 'auth-msg'; m.textContent = '';
+  }
+
+  function showMsg(text, type) {
+    const m = document.getElementById('authMsg');
+    m.textContent = text; m.className = 'auth-msg ' + type;
+  }
+
+  function setBtnLoading(id, loading, label) {
+    const btn = document.getElementById(id);
+    btn.disabled = loading;
+    btn.innerHTML = loading
+      ? '<div style="width:16px;height:16px;border:2px solid rgba(17,17,17,0.2);border-top-color:#111;border-radius:50%;animation:spin 0.7s linear infinite"></div><span>Please wait...</span>'
+      : '<span>' + label + '</span>';
+  }
+
+  // ── SIGN IN ──
+  function signIn() {
+    const email = document.getElementById('loginEmail').value.trim();
+    const pass   = document.getElementById('loginPassword').value;
+    if (!email || !pass) { showMsg('Please enter your email and password.', 'error'); return; }
+    setBtnLoading('loginBtn', true, 'Sign In'); clearMsg();
+
+    const auth = new AmazonCognitoIdentity.AuthenticationDetails({ Username: email, Password: pass });
+    const user = new AmazonCognitoIdentity.CognitoUser({ Username: email, Pool: userPool });
+
+    user.authenticateUser(auth, {
+      onSuccess(session) {
+        idToken = session.getIdToken().getJwtToken();
+        currentUser = user;
+        setBtnLoading('loginBtn', false, 'Sign In');
+        showApp(email);
+      },
+      onFailure(err) {
+        setBtnLoading('loginBtn', false, 'Sign In');
+        showMsg(err.message || 'Sign in failed. Check your credentials.', 'error');
+      },
+      newPasswordRequired() {
+        setBtnLoading('loginBtn', false, 'Sign In');
+        showMsg('A new password is required. Please contact your administrator.', 'error');
+      }
+    });
+  }
+
+  // ── SIGN UP ──
+  function signUp() {
+    const email   = document.getElementById('signupEmail').value.trim();
+    const pass    = document.getElementById('signupPassword').value;
+    const confirm = document.getElementById('signupConfirmPassword').value;
+    if (!email || !pass || !confirm) { showMsg('Please fill in all fields.', 'error'); return; }
+    if (pass !== confirm) { showMsg('Passwords do not match.', 'error'); return; }
+    if (pass.length < 8)  { showMsg('Password must be at least 8 characters.', 'error'); return; }
+
+    setBtnLoading('signupBtn', true, 'Create Account'); clearMsg();
+    pendingEmail = email;
+
+    const attrs = [new AmazonCognitoIdentity.CognitoUserAttribute({ Name: 'email', Value: email })];
+
+    userPool.signUp(email, pass, attrs, null, (err) => {
+      setBtnLoading('signupBtn', false, 'Create Account');
+      if (err) { showMsg(err.message || 'Sign up failed.', 'error'); return; }
+      // Show confirmation step
+      document.getElementById('authTabs').style.display = 'none';
+      document.querySelectorAll('.auth-panel').forEach(p => p.classList.remove('active'));
+      document.getElementById('confirmPanel').style.display = 'block';
+      showMsg('Account created! Check your email for a 6-digit verification code.', 'success');
+    });
+  }
+
+  // ── CONFIRM EMAIL ──
+  function confirmSignUp() {
+    const code = document.getElementById('confirmCode').value.trim();
+    if (!code) { showMsg('Please enter the verification code.', 'error'); return; }
+    setBtnLoading('confirmBtn', true, 'Verify Email'); clearMsg();
+
+    const user = new AmazonCognitoIdentity.CognitoUser({ Username: pendingEmail, Pool: userPool });
+    user.confirmRegistration(code, true, (err) => {
+      setBtnLoading('confirmBtn', false, 'Verify Email');
+      if (err) { showMsg(err.message || 'Verification failed. Check your code.', 'error'); return; }
+      showMsg('Email verified successfully! Redirecting to sign in...', 'success');
+      setTimeout(() => {
+        document.getElementById('authTabs').style.display = '';
+        document.getElementById('confirmPanel').style.display = 'none';
+        document.querySelectorAll('.auth-tab').forEach((b,i) => b.classList.toggle('active', i===0));
+        document.getElementById('loginPanel').classList.add('active');
+        document.getElementById('loginEmail').value = pendingEmail;
+        clearMsg();
+      }, 2000);
+    });
+  }
+
+  // ── RESEND CODE ──
+  function resendCode() {
+    const user = new AmazonCognitoIdentity.CognitoUser({ Username: pendingEmail, Pool: userPool });
+    user.resendConfirmationCode((err) => {
+      if (err) { showMsg(err.message, 'error'); return; }
+      showMsg('Verification code resent to ' + pendingEmail, 'success');
+    });
+  }
+
+  // ── SIGN OUT ──
+  function signOut() {
+    if (currentUser) currentUser.signOut();
+    idToken = null; currentUser = null;
+    document.getElementById('appScreen').style.display = 'none';
+    document.getElementById('authScreen').style.display = 'flex';
+    document.getElementById('loginPassword').value = '';
+    clearMsg();
+  }
+
+  // ── SHOW APP ──
+  function showApp(email) {
+    document.getElementById('authScreen').style.display = 'none';
+    document.getElementById('appScreen').style.display = 'block';
+    document.getElementById('headerEmail').textContent = email;
+  }
+
+  // Auth header for all API calls
+  const ah = () => ({ 'Content-Type': 'application/json', 'Authorization': idToken });
+
+  // ══════════════════════════════════════════════
+  // APP FUNCTIONS
+  // ══════════════════════════════════════════════
+
+  function switchTab(name, btn) {
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('panel-' + name).classList.add('active');
+    btn.classList.add('active');
+  }
+
+  function handleFileSelect(input) {
+    const f = input.files[0];
+    if (f) document.getElementById('fileZoneText').innerHTML = '<span class="file-selected">✓ ' + f.name + '</span>';
+  }
+
+  const fz = document.getElementById('fileZone');
+  fz.addEventListener('dragover', e => { e.preventDefault(); fz.classList.add('dragover'); });
+  fz.addEventListener('dragleave', () => fz.classList.remove('dragover'));
+  fz.addEventListener('drop', e => {
+    e.preventDefault(); fz.classList.remove('dragover');
+    const f = e.dataTransfer.files[0];
+    if (f) { document.getElementById('imageFile').files = e.dataTransfer.files; document.getElementById('fileZoneText').innerHTML = '<span class="file-selected">✓ ' + f.name + '</span>'; }
+  });
+
+  async function uploadImage() {
+    const patientId = document.getElementById('uploadPatientId').value.trim();
+    const scanType  = document.getElementById('uploadScanType').value;
+    const bodyPart  = document.getElementById('uploadBodyPart').value.trim();
+    const file      = document.getElementById('imageFile').files[0];
+    if (!patientId || !file) { showAppResult('uploadResult','error','⚠️ Missing Fields','Please enter a Patient ID and select an image file.'); return; }
+
+    const btn = document.getElementById('uploadBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<div style="width:16px;height:16px;border:2px solid rgba(17,17,17,0.2);border-top-color:#111;border-radius:50%;animation:spin 0.7s linear infinite"></div><span>Uploading to AWS...</span>';
+
+    try {
+      const base64 = await toBase64(file);
+      const res = await fetch(`${API_URL}/images`, { method:'POST', headers:ah(), body:JSON.stringify({ patient_id:patientId, scan_type:scanType, body_part:bodyPart, image:base64 }) });
+      const data = await res.json();
+      if (res.ok) {
+        document.getElementById('uploadResult').innerHTML = `
+          <div class="result-box success">
+            <div class="rh success">✅ Image Uploaded Successfully</div>
+            <div class="rb">
+              <div class="rrow"><span class="rk">Image ID</span><span class="rv" style="font-family:'DM Mono',monospace;font-size:13px">${data.image_id}</span></div>
+              <div class="rrow"><span class="rk">Patient</span><span class="rv">${patientId}</span></div>
+              <div class="rrow"><span class="rk">Scan Type</span><span class="rv">${scanType} — ${bodyPart}</span></div>
+              <div class="rrow"><span class="rk">S3 Key</span><span class="rv" style="font-family:'DM Mono',monospace;font-size:12px">images/${data.image_id}.jpg</span></div>
+              <div class="rrow"><span class="rk">Storage</span><span class="rv">AWS S3 + DynamoDB ✓</span></div>
+            </div>
+          </div>`;
+      } else { showAppResult('uploadResult','error','❌ Upload Failed', data.error||'Unknown error.'); }
+    } catch(e) { showAppResult('uploadResult','error','❌ Connection Error', e.message); }
+    btn.disabled = false; btn.innerHTML = '<span>Upload to Cloud</span>';
+  }
+
+  async function searchImages() {
+    const pid = document.getElementById('searchPatientId').value.trim();
+    if (!pid) { showAppResult('searchResult','error','⚠️ Missing Patient ID','Please enter a Patient ID.'); return; }
+    document.getElementById('searchResult').innerHTML = '<div class="empty-state"><div class="empty-state-icon">⏳</div><div>Querying DynamoDB...</div></div>';
+    try {
+      const res = await fetch(`${API_URL}/patients/${pid}/images`, { headers:ah() });
+      const data = await res.json();
+      if (!res.ok) { showAppResult('searchResult','error','❌ Query Failed', data.error); return; }
+      if (!data.length) { document.getElementById('searchResult').innerHTML = '<div class="empty-state"><div class="empty-state-icon">🔍</div><div>No records found for <strong>' + pid + '</strong></div></div>'; return; }
+      const cards = data.map((img,i) => {
+        const cls = img.ml_classification?.toLowerCase();
+        const cc = cls==='normal'?'nc':cls==='abnormal'?'ac':'';
+        const bc = cls==='normal'?'n':cls==='abnormal'?'a':'p';
+        const conf = img.confidence_score ? ` · ${(img.confidence_score*100).toFixed(1)}%` : '';
+        const date = img.upload_date ? img.upload_date.split('T')[0] : 'Unknown';
+        return `<div class="image-card ${cc}" style="animation-delay:${i*0.05}s">
+          <div>
+            <div class="ict">${img.scan_type||'Unknown'} — ${img.body_part||'Unknown'}</div>
+            <div class="icm"><span class="mc">📅 ${date}</span><span class="mc">🆔 ${img.patient_id}</span></div>
+            <div class="iid">Image ID: ${img.image_id}</div>
+          </div>
+          <span class="cb ${bc}">${img.ml_classification||'Pending'}${conf}</span>
+        </div>`;
+      }).join('');
+      document.getElementById('searchResult').innerHTML = `<div style="margin-top:20px;margin-bottom:12px;font-size:13px;color:var(--text-muted)">Found <strong style="color:var(--text-primary)">${data.length}</strong> record${data.length!==1?'s':''} for <strong style="color:var(--text-primary)">${pid}</strong></div><div class="image-cards">${cards}</div>`;
+    } catch(e) { showAppResult('searchResult','error','❌ Connection Error', e.message); }
+  }
+
+  async function classifyImage() {
+    const pid = document.getElementById('classifyPatientId').value.trim();
+    const iid = document.getElementById('classifyImageId').value.trim();
+    const sk  = document.getElementById('classifyS3Key').value.trim();
+    if (!pid || !iid) { showAppResult('classifyResult','error','⚠️ Missing Fields','Please enter both Patient ID and Image ID.'); return; }
+
+    const btn = document.getElementById('classifyBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<div style="width:16px;height:16px;border:2px solid rgba(17,17,17,0.2);border-top-color:#111;border-radius:50%;animation:spin 0.7s linear infinite"></div><span>Running AI Model...</span>';
+    document.getElementById('classifyResult').innerHTML = '<div class="empty-state" style="margin-top:20px"><div class="empty-state-icon">🧠</div><div>SageMaker is analyzing the image...</div></div>';
+
+    try {
+      const res = await fetch(`${API_URL}/images/classify`, { method:'POST', headers:ah(), body:JSON.stringify({ patient_id:pid, image_id:iid, s3_key:sk||`images/${iid}.jpg` }) });
+      const data = await res.json();
+      if (!res.ok) { showAppResult('classifyResult','error','❌ Classification Failed', data.error); btn.disabled=false; btn.innerHTML='<span>Run AI Classification</span>'; return; }
+
+      const isN = data.classification==='Normal';
+      const cc  = isN?'normal-result':'abnormal-result';
+      const hc  = isN?'normal':'abnormal';
+      const ic  = isN?'✅':'⚠️';
+      const cp  = Math.round(data.confidence*100);
+      const bc  = isN?'nb':'ab';
+      const vc  = isN?'nt':'at';
+      const tc  = isN?'nt':'at';
+      const tags = (data.tags||[]).map(t=>`<span class="tp ${tc}">${t}</span>`).join('');
+
+      document.getElementById('classifyResult').innerHTML = `
+        <div class="result-box ${cc}" style="margin-top:24px">
+          <div class="rh ${hc}">${ic} Classification Complete</div>
+          <div class="rb">
+            <div class="rrow"><span class="rk">Result</span><span class="rv hl ${vc}">${data.classification}</span></div>
+            <div class="rrow"><span class="rk">Confidence</span>
+              <div class="cw">
+                <span class="rv ${vc}">${data.confidence_percent||cp+'%'}</span>
+                <div class="cbt"><div class="cbf ${bc}" id="confBar" style="width:0%"></div></div>
+              </div>
+            </div>
+            <div class="rrow"><span class="rk">Tags</span><div class="tags-wrap">${tags||'<span style="color:var(--text-muted);font-size:13px">None</span>'}</div></div>
+            <div class="rrow"><span class="rk">Patient</span><span class="rv">${pid}</span></div>
+            <div class="rrow"><span class="rk">Image ID</span><span class="rv" style="font-family:'DM Mono',monospace;font-size:12px">${iid}</span></div>
+            <div class="rrow"><span class="rk">AI Model</span><span class="mb">${data.model||'SageMaker ResNet-50'}</span></div>
+          </div>
+        </div>`;
+      setTimeout(() => { const b = document.getElementById('confBar'); if(b) b.style.width = cp+'%'; }, 100);
+    } catch(e) { showAppResult('classifyResult','error','❌ Connection Error', e.message); }
+    btn.disabled = false; btn.innerHTML = '<span>Run AI Classification</span>';
+  }
+
+  function showAppResult(id, type, title, msg) {
+    document.getElementById(id).innerHTML = `
+      <div class="result-box ${type}">
+        <div class="rh ${type}">${title}</div>
+        <div class="rb"><p style="font-size:14px;color:var(--text-secondary);line-height:1.6">${msg}</p></div>
+      </div>`;
+  }
+
+  function toBase64(file) {
+    return new Promise((res,rej) => {
+      const r = new FileReader();
+      r.onload = e => res(e.target.result.split(',')[1]);
+      r.onerror = rej;
+      r.readAsDataURL(file);
+    });
+  }
+</script>
+</body>
+</html>
